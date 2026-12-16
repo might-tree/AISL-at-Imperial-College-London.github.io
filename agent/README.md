@@ -152,8 +152,9 @@ Do these in order. Each one takes a minute or two.
 2. Open the finished run and download **news-request-email** under *Artifacts*. Open `news_request_preview.html` in a browser to see the email exactly as it would be sent.
 
 **Test 4: a real email to yourself** (after step 8)
-1. Pick mode `test` and enter your own address in `test_to`.
-2. Only you receive it.
+1. Save your own address as a repository secret called `NEWS_TEST_TO`. (You can type it into `test_to` instead, but the run log is public.)
+2. Pick mode `test` and the sending method you set up, `smtp` or `graph`. `backend:` in `config.yaml` can stay on `preview`, so the monthly email stays off.
+3. Only you receive it. Check your junk folder too.
 
 **Going live:** once Test 4 works, set `backend:` in `config.yaml` to `graph` or `smtp`, and save the `NEWS_RECIPIENTS` secret. From then on it sends on the 1st of every month. Run it once with mode `send` if you want it to go out now.
 
@@ -321,7 +322,9 @@ Text you can send to ICT:
 
 Imperial's Microsoft 365 mailboxes usually have SMTP sign-in **turned off**. This option is for a separate mailbox the lab controls that allows it, for example a dedicated lab account with an app password.
 
-Add these secrets: `SMTP_HOST`, `SMTP_PORT` (`587` for STARTTLS or `465` for SSL), `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_SENDER` and `NEWS_RECIPIENTS`. Then set `backend: smtp`.
+Add these secrets: `SMTP_HOST`, `SMTP_PORT` (`587` for STARTTLS or `465` for SSL), `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_SENDER` and `NEWS_RECIPIENTS`. Test it (Test 4), then set `backend: smtp`.
+
+**With a Gmail account made for the lab:** turn on 2-Step Verification, create an app password at <https://myaccount.google.com/apppasswords>, and use `smtp.gmail.com`, port `587`, the Gmail address as both `SMTP_USERNAME` and `MAIL_SENDER`, and the app password as `SMTP_PASSWORD`. Imperial may put the first emails in junk.
 
 ### Option D: no email
 
@@ -333,6 +336,7 @@ Leave `backend: preview`, and post the link to the "Share lab news" form in the 
 |---|---|
 | `ANTHROPIC_API_KEY` | Parts 1 and 2a (the writing) |
 | `NEWS_RECIPIENTS` | Part 2b with graph or smtp: addresses separated by commas or new lines |
+| `NEWS_TEST_TO` | Part 2b, mode `test`: the address that gets the test |
 | `MAIL_SENDER` | Part 2b with graph or smtp: the From address |
 | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Part 2b with graph |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Part 2b with smtp |

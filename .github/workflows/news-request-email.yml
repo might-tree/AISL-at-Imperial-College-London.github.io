@@ -14,9 +14,14 @@ on:
         options: [preview, test, send]
         default: preview
       test_to:
-        description: "Address for a test send (used with mode = test)"
+        description: "Test address. PUBLIC in the run log: leave blank to use the NEWS_TEST_TO secret"
         required: false
         default: ""
+      test_backend:
+        description: "Sending method for mode = test (mode = send uses agent/config.yaml)"
+        type: choice
+        options: [smtp, graph]
+        default: smtp
 
 permissions:
   contents: read
@@ -38,7 +43,8 @@ jobs:
       - name: Build and send the email
         env:
           MODE: ${{ inputs.mode || 'scheduled' }}
-          TEST_TO: ${{ inputs.test_to }}
+          TEST_TO: ${{ inputs.test_to || secrets.NEWS_TEST_TO }}
+          TEST_BACKEND: ${{ inputs.test_backend }}
           NEWS_RECIPIENTS: ${{ secrets.NEWS_RECIPIENTS }}
           MAIL_SENDER: ${{ secrets.MAIL_SENDER }}
           MS_TENANT_ID: ${{ secrets.MS_TENANT_ID }}
@@ -52,9 +58,10 @@ jobs:
           OUT="$RUNNER_TEMP/email"
           case "$MODE" in
             preview)   python agent/send_news_request.py --backend preview --out "$OUT" ;;
-            test)      if [ -z "$TEST_TO" ]; then echo "::error::Give an address in test_to"; exit 1; fi
-                       python agent/send_news_request.py --to "$TEST_TO" --out "$OUT" ;;
-            send|scheduled) python agent/send_news_request.py --out "$OUT" ;;
+            test)      if [ -z "$TEST_TO" ]; then echo "::error::Add the NEWS_TEST_TO secret, or give an address in test_to"; exit 1; fi
+                       python agent/send_news_request.py --backend "$TEST_BACKEND" --to "$TEST_TO" --out "$OUT" ;;
+            send)      python agent/send_news_request.py --must-send --out "$OUT" ;;
+            scheduled) python agent/send_news_request.py --out "$OUT" ;;
           esac
 
       - name: Keep a copy of the email

@@ -150,7 +150,7 @@ def send_graph(subject: str, text: str, body_html: str, to: list[str], reply_to:
 
 
 def send_smtp(subject: str, text: str, body_html: str, to: list[str], reply_to: str) -> None:
-    host, port, user, pw, sender = (os.environ.get(k) for k in
+    host, port, user, pw, sender = (os.environ.get(k, "").strip() for k in
                                     ("SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "MAIL_SENDER"))
     if not all((host, user, pw)):
         raise SystemExit("SMTP backend needs SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD (and usually MAIL_SENDER).")
@@ -165,15 +165,18 @@ def send_smtp(subject: str, text: str, body_html: str, to: list[str], reply_to: 
     msg.set_content(text)
     msg.add_alternative(body_html, subtype="html")
     ctx = ssl.create_default_context()
-    if port == 465:
-        with smtplib.SMTP_SSL(host, port, context=ctx, timeout=60) as s:
+    try:
+        with (smtplib.SMTP_SSL(host, port, context=ctx, timeout=60) if port == 465
+              else smtplib.SMTP(host, port, timeout=60)) as s:
+            if port != 465:
+                s.starttls(context=ctx)
             s.login(user, pw)
-            s.send_message(msg)
-    else:
-        with smtplib.SMTP(host, port, timeout=60) as s:
-            s.starttls(context=ctx)
-            s.login(user, pw)
-            s.send_message(msg)
+            refused = s.send_message(msg)
+    except smtplib.SMTPAuthenticationError as e:
+        raise SystemExit(f"The mail server rejected the sign-in ({e.smtp_code}). Check SMTP_USERNAME and SMTP_PASSWORD. "
+                         "Gmail needs an app password, not the normal one; Imperial mailboxes usually block SMTP sign-in.")
+    if refused:
+        raise SystemExit(f"The mail server refused {len(refused)} of {len(to)} recipient(s); the rest were sent.")
 
 
 # ----------------------------------------------------------------------------- main
@@ -182,6 +185,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--backend", choices=["preview", "graph", "smtp"], help="override news_request.backend")
     ap.add_argument("--to", action="append", help="send only to this address (repeatable); for tests")
+    ap.add_argument("--must-send", action="store_true", help="fail, rather than preview, if no sending method is set")
     ap.add_argument("--today", help="override today's date, YYYY-MM-DD (testing)")
     ap.add_argument("--out", type=Path, default=Path("."), help="folder for preview files")
     args = ap.parse_args()
@@ -197,9 +201,9 @@ def main() -> int:
         f"<p><b>Subject:</b> {html.escape(subject)}</p><hr>{body_html}</body></html>", encoding="utf-8")
     (args.out / "news_request_preview.txt").write_text(f"Subject: {subject}\n\n{text}", encoding="utf-8")
 
-    if backend == "preview" and args.to:
+    if backend == "preview" and (args.to or args.must_send):
         raise SystemExit(
-            "Test send skipped: news_request.backend in agent/config.yaml is 'preview', so no email "
+            "Nothing was sent: news_request.backend in agent/config.yaml is 'preview', so no email "
             "can be sent. Set up a sending method first (agent/README.md, section 6), then set "
             "backend to 'graph' or 'smtp'. The preview was still saved under Artifacts.")
     if backend == "preview":
