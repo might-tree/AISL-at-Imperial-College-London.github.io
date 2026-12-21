@@ -118,5 +118,11 @@
   "doi": "https://doi.org/10.69997/sct.131945",
   "kind": "conference",
   "proposed": "2026-12-09"
+ },
+ {
+  "title": "Hierarchical model predictive control for market-driven operation of wind-integrated pumped thermal energy storage under uncertainty",
+  "doi": "https://doi.org/10.1016/j.est.2026.126268",
+  "kind": "journal",
+  "proposed": "2026-12-21"
  }
 ]
